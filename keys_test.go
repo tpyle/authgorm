@@ -2,6 +2,11 @@ package authgorm
 
 import (
 	"context"
+	"crypto"
+	"crypto/ed25519"
+	"crypto/mldsa"
+	"crypto/rand"
+	"crypto/x509"
 	"testing"
 	"time"
 
@@ -19,6 +24,9 @@ func TestKeyRoundTrip(t *testing.T) {
 			newKey(t, baseTime, baseTime.Add(48*time.Hour)),
 			newKey(t, baseTime.Add(time.Hour), time.Time{}), // never expires
 			newKey(t, baseTime.In(local), baseTime.Add(time.Hour).In(local)),
+			newMLDSAKey(t, mldsa.MLDSA44(), baseTime, baseTime.Add(48*time.Hour)),
+			newMLDSAKey(t, mldsa.MLDSA65(), baseTime, time.Time{}),
+			newMLDSAKey(t, mldsa.MLDSA87(), baseTime, time.Time{}), // the largest
 		} {
 			if err := s.StoreKey(ctx, k); err != nil {
 				t.Fatalf("StoreKey: %v", err)
@@ -38,8 +46,11 @@ func TestKeyRoundTrip(t *testing.T) {
 			if !ok {
 				t.Fatalf("unexpected key %s", g.ID)
 			}
-			if !g.PublicKey.Equal(want.PublicKey) {
+			if pub, ok := g.Key().(interface{ Equal(crypto.PublicKey) bool }); !ok || !pub.Equal(want.Key()) {
 				t.Errorf("key %s: public key differs", g.ID)
+			}
+			if g.Algorithm() != want.Algorithm() {
+				t.Errorf("key %s: algorithm = %q, want %q", g.ID, g.Algorithm(), want.Algorithm())
 			}
 			if !g.CreatedAt.Equal(want.CreatedAt) {
 				t.Errorf("key %s: CreatedAt = %v, want %v", g.ID, g.CreatedAt, want.CreatedAt)
@@ -115,6 +126,36 @@ func TestListKeysRejectsCorruptRows(t *testing.T) {
 			})
 		})
 	}
+}
+
+// A key only a newer version of auth understands must not hide the others.
+func TestListKeysSkipsUnsupportedKeys(t *testing.T) {
+	forEachBackend(t, func(t *testing.T, s *Store, db *gorm.DB) {
+		ctx := context.Background()
+		pub, _, err := ed25519.GenerateKey(rand.Reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		der, err := x509.MarshalPKIXPublicKey(pub)
+		if err != nil {
+			t.Fatal(err)
+		}
+		row := SigningKey{ID: uuid.NewString(), PublicKey: der, CreatedAt: baseTime}
+		if err := db.Create(&row).Error; err != nil {
+			t.Fatal(err)
+		}
+		k := newKey(t, baseTime, time.Time{})
+		if err := s.StoreKey(ctx, k); err != nil {
+			t.Fatal(err)
+		}
+		got, err := s.ListKeys(ctx)
+		if err != nil {
+			t.Fatalf("ListKeys: %v", err)
+		}
+		if len(got) != 1 || got[0].ID != k.ID {
+			t.Errorf("ListKeys returned %d keys, want only the supported one", len(got))
+		}
+	})
 }
 
 func TestDeleteKeys(t *testing.T) {

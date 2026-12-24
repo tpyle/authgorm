@@ -2,6 +2,7 @@ package authgorm
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -24,7 +25,9 @@ func (s *Store) StoreKey(ctx context.Context, key *auth.VerificationKey) error {
 	return s.db.WithContext(ctx).Create(&row).Error
 }
 
-// ListKeys implements [auth.KeyStore].
+// ListKeys implements [auth.KeyStore]. Keys of algorithms the auth package
+// does not support are left out, because an instance running a newer version
+// may have stored them.
 func (s *Store) ListKeys(ctx context.Context) ([]*auth.VerificationKey, error) {
 	var rows []SigningKey
 	if err := s.db.WithContext(ctx).Find(&rows).Error; err != nil {
@@ -36,11 +39,12 @@ func (s *Store) ListKeys(ctx context.Context) ([]*auth.VerificationKey, error) {
 		if err != nil {
 			return nil, fmt.Errorf("authgorm: signing key %q: %w", row.ID, err)
 		}
-		pub, err := auth.ParsePublicKey(row.PublicKey)
-		if err != nil {
+		k := &auth.VerificationKey{ID: id, CreatedAt: row.CreatedAt}
+		if err := k.UnmarshalPublicKey(row.PublicKey); errors.Is(err, auth.ErrUnsupportedKey) {
+			continue
+		} else if err != nil {
 			return nil, fmt.Errorf("authgorm: signing key %s: %w", id, err)
 		}
-		k := &auth.VerificationKey{ID: id, PublicKey: pub, CreatedAt: row.CreatedAt}
 		if row.ExpiresAt != nil {
 			k.ExpiresAt = *row.ExpiresAt
 		}

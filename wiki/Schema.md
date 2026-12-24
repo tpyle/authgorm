@@ -17,7 +17,7 @@ The table name and columns are the same as in authgorm v0.1, so existing users c
 | Column | Type | Notes |
 |---|---|---|
 | `id` | string(36), primary key | The key's UUID, which is the `kid` header of the tokens it signs. |
-| `public_key` | bytes | PKIX DER encoding of the P-256 public key. Private keys are never stored. |
+| `public_key` | bytes | PKIX DER encoding of the public key, which also identifies its algorithm. From 91 bytes (ES256) to about 2.6 KB (ML-DSA-87). Private keys are never stored. |
 | `created_at` | time | When the key was generated. |
 | `expires_at` | time, nullable | When no token signed by the key can still be valid. `NULL` means never (key rotation disabled). |
 

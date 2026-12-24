@@ -200,6 +200,43 @@ func TestAuthorizerSurvivesRestart(t *testing.T) {
 	})
 }
 
+// Instances switch from ES256 to ML-DSA one at a time, sharing a database.
+func TestAuthorizerChangesSigningAlgorithm(t *testing.T) {
+	forEachBackend(t, func(t *testing.T, s *Store, db *gorm.DB) {
+		ctx := context.Background()
+		clock := &testClock{now: time.Now()}
+		old := newAuthorizer(t, s, clock)
+		pair, err := old.IssueTokenPair(ctx, "alice", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		migrated := newAuthorizer(t, s, clock, auth.WithSigningAlgorithm(auth.AlgorithmMLDSA44))
+		if _, err := migrated.VerifyAccessToken(ctx, pair.AccessToken); err != nil {
+			t.Errorf("ES256 token on the migrated instance: %v", err)
+		}
+		next, err := migrated.Refresh(ctx, pair.RefreshToken)
+		if err != nil {
+			t.Fatalf("refreshing an ES256 session: %v", err)
+		}
+		if _, err := old.VerifyAccessToken(ctx, next.AccessToken); err != nil {
+			t.Errorf("ML-DSA token on the old instance: %v", err)
+		}
+
+		jwks, err := old.JWKS(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		algs := map[string]int{}
+		for _, k := range jwks.Keys {
+			algs[k.Algorithm]++
+		}
+		if algs["ES256"] != 2 || algs["ML-DSA-44"] != 2 { // current and next key of each
+			t.Errorf("JWKS algorithms = %v, want 2 of each", algs)
+		}
+	})
+}
+
 func TestAuthorizerPurgesRefreshTokens(t *testing.T) {
 	forEachBackend(t, func(t *testing.T, s *Store, db *gorm.DB) {
 		ctx := context.Background()

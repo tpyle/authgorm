@@ -16,7 +16,7 @@
 //	)...)
 //
 // It is a separate module from [github.com/tpyle/authgorm], because the
-// passkey module requires Go 1.27 and a WebAuthn library. Use the two
+// passkey module requires a WebAuthn library. Use the two
 // together to keep both password and passkey state in one database.
 //
 // # Users

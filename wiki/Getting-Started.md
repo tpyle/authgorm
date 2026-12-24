@@ -6,7 +6,7 @@
 go get github.com/tpyle/authgorm github.com/tpyle/auth/v2
 ```
 
-authgorm requires auth v2.1.0 or newer. You also need a GORM driver, for example `gorm.io/driver/postgres` or `gorm.io/driver/sqlite`. authgorm requires Go 1.26 or newer, the same as auth v2. For passkeys, see [Passkeys](Passkeys.md).
+authgorm requires auth v2.2.0 or newer. You also need a GORM driver, for example `gorm.io/driver/postgres` or `gorm.io/driver/sqlite`. authgorm requires Go 1.27 or newer, the same as auth v2.2. For passkeys, see [Passkeys](Passkeys.md).
 
 ## Connect and migrate
 
@@ -89,6 +89,16 @@ pair, err = a.Refresh(ctx, pair.RefreshToken)
 err = a.Logout(ctx, pair.RefreshToken)
 err = a.RevokeAllSessions(ctx, username)
 ```
+
+## Post-quantum signatures
+
+The store works with every signing algorithm auth supports, including ML-DSA. No schema change is needed:
+
+```go
+a, err := auth.New(ctx, append(store.Options(), auth.WithSigningAlgorithm(auth.AlgorithmMLDSA44))...)
+```
+
+**First upgrade every instance that shares the database** to this version of authgorm, still signing with ES256. authgorm v0.2 cannot read ML-DSA keys: one in the table makes its `ListKeys` fail, so those instances stop learning new keys. Then switch the algorithm. Existing sessions keep working. See auth's [Changing the algorithm](https://github.com/tpyle/auth/wiki/Tokens-and-Keys#changing-the-algorithm) for the full steps and the effect on token size.
 
 ## Expired refresh tokens
 
