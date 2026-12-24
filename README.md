@@ -8,7 +8,7 @@ GORM-backed storage for [`github.com/tpyle/auth/v2`](https://github.com/tpyle/au
 go get github.com/tpyle/authgorm github.com/tpyle/auth/v2
 ```
 
-Requires Go 1.26 or newer and auth v2.1.0 or newer.
+Requires Go 1.27 or newer and auth v2.2.0 or newer.
 
 ## Quick start
 
@@ -79,7 +79,7 @@ pk, err := passkey.New(append(passkeys.Options(),
 )...)
 ```
 
-It's a separate module (`go get github.com/tpyle/authgorm/passkeygorm`), because the passkey package needs Go 1.27 and a WebAuthn library. See [Passkeys](wiki/Passkeys.md).
+It's a separate module (`go get github.com/tpyle/authgorm/passkeygorm`), because the passkey package needs a WebAuthn library. See [Passkeys](wiki/Passkeys.md).
 
 ## Tables
 

@@ -4,7 +4,9 @@ import (
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
+	"crypto/mldsa"
 	"crypto/rand"
+	"crypto/x509"
 	"os"
 	"path/filepath"
 	"testing"
@@ -117,6 +119,23 @@ func newKey(t *testing.T, createdAt, expiresAt time.Time) *auth.VerificationKey 
 		t.Fatalf("generating key: %v", err)
 	}
 	return &auth.VerificationKey{ID: uuid.New(), PublicKey: &priv.PublicKey, CreatedAt: createdAt, ExpiresAt: expiresAt}
+}
+
+func newMLDSAKey(t *testing.T, params mldsa.Parameters, createdAt, expiresAt time.Time) *auth.VerificationKey {
+	t.Helper()
+	priv, err := mldsa.GenerateKey(params)
+	if err != nil {
+		t.Fatalf("generating key: %v", err)
+	}
+	der, err := x509.MarshalPKIXPublicKey(priv.Public())
+	if err != nil {
+		t.Fatalf("encoding key: %v", err)
+	}
+	k := &auth.VerificationKey{ID: uuid.New(), CreatedAt: createdAt, ExpiresAt: expiresAt}
+	if err := k.UnmarshalPublicKey(der); err != nil {
+		t.Fatalf("decoding key: %v", err)
+	}
+	return k
 }
 
 // baseTime is a fixed instant with microsecond precision, which every

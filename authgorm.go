@@ -77,7 +77,8 @@ type User struct {
 type SigningKey struct {
 	// ID is the key's UUID, used as the "kid" header of the tokens it signs.
 	ID string `gorm:"primaryKey;size:36"`
-	// PublicKey is the PKIX DER encoding of a P-256 public key.
+	// PublicKey is the PKIX DER encoding of the public key, which also
+	// identifies its algorithm.
 	PublicKey []byte `gorm:"not null"`
 	// CreatedAt is when the key was generated.
 	CreatedAt time.Time `gorm:"not null;autoCreateTime:false"`

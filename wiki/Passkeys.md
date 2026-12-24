@@ -8,7 +8,7 @@
 | `CredentialStore` | Registered public keys | `auth_passkey_credentials` |
 | `CeremonyStore` | Challenges between the Begin and Finish steps | `auth_passkey_ceremonies` |
 
-It's a **separate Go module** from authgorm, just as the passkey package is separate from auth. The passkey module requires **Go 1.27** (it uses the standard library's `uuid` package) and pulls in a WebAuthn library, and services without passkeys shouldn't need either.
+It's a **separate Go module** from authgorm, just as the passkey package is separate from auth. The passkey module pulls in a WebAuthn library, which services without passkeys shouldn't need. Both modules require Go 1.27.
 
 ```bash
 go get github.com/tpyle/authgorm/passkeygorm
